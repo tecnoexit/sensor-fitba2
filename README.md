@@ -217,7 +217,7 @@ php artisan sensor:crear-dispositivo estratos_01 --nombre="Sonda invernadero"
 Copiá la API key y cargala en el firmware junto con la URL
 `https://sensor.displaysur.online/api_recibir.php`.
 
-### 4.4. Despliegue que quedó activo en el VPS (`192.168.0.241`)
+### 4.4. Despliegue que quedó activo en el VPS
 
 El servicio `epp_sensor` del proyecto `epp` usa la receta **PHP 8.3** de
 EasyPanel (php-fpm + nginx + supervisord), no el `Dockerfile` de este repo. El
@@ -256,7 +256,7 @@ Para actualizar el código:
 ```bash
 # desde tu PC, en la raíz del proyecto
 tar -czf deploy.tar.gz --exclude=vendor --exclude=.env --exclude=node_modules .
-pscp -pw <pass> deploy.tar.gz nodopro@192.168.0.241:/tmp/deploy.tar.gz
+pscp -pw <pass> deploy.tar.gz <usuario>@<host-del-vps>:/tmp/deploy.tar.gz
 # en el VPS
 sudo tar -xzf /tmp/deploy.tar.gz -C /etc/easypanel/projects/epp/sensor/code
 sudo chown -R www-data:www-data /etc/easypanel/projects/epp/sensor/code/storage
