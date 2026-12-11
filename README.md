@@ -67,7 +67,7 @@ Abrir <http://127.0.0.1:8123>.
 # Crear una sonda y obtener su API key (se muestra una sola vez)
 php artisan sensor:crear-dispositivo estratos_01 --nombre="Sonda invernadero"
 
-# Evaluar conectividad ahora (el scheduler lo hace cada 5 minutos)
+# Evaluar conectividad ahora (el scheduler lo hace cada minuto)
 php artisan sensor:check-offline
 
 # Datos de demostración
@@ -185,7 +185,7 @@ LOG_LEVEL=warning
 # Opcional: si se define, las acciones de administración piden token.
 ADMIN_TOKEN=
 
-SENSOR_OFFLINE_MINUTES=30
+SENSOR_OFFLINE_MINUTES=5
 ```
 
 > `APP_KEY` es obligatoria. Generala localmente con
@@ -271,7 +271,9 @@ sudo chown -R www-data:www-data /etc/easypanel/projects/epp/sensor/code/storage
 - **Sensor de luz saturado**.
 - **RSSI bajo** (≤ −85 dBm).
 - **Sonda fuera de línea** (sin lecturas por más de `offline_minutos`; el
-  scheduler la revisa cada 5 minutos).
+  scheduler la revisa cada minuto). Conviene que `offline_minutos` sea 2–3
+  veces el intervalo real de envío: con envíos cada 60 s, 5 minutos tolera
+  cuatro lecturas perdidas sin dar falsos positivos.
 
 Las alertas se resuelven automáticamente cuando la condición desaparece o
 manualmente desde el panel.

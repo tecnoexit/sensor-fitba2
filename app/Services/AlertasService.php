@@ -99,14 +99,14 @@ class AlertasService
 
     /**
      * Recorre los dispositivos activos y genera/resuelve alertas de
-     * conectividad. Se ejecuta desde el scheduler cada 5 minutos.
+     * conectividad. Se ejecuta desde el scheduler cada minuto.
      */
     public function evaluarOffline(): array
     {
         $creadas = 0;
 
         Dispositivo::where('activo', true)->get()->each(function (Dispositivo $dispositivo) use (&$creadas) {
-            $minutos = $dispositivo->offline_minutos ?: (int) config('sensor.offline_minutes_default', 30);
+            $minutos = $dispositivo->offline_minutos ?: (int) config('sensor.offline_minutes_default', 5);
 
             if (! $dispositivo->ultima_lectura_utc) {
                 if ($this->crear(

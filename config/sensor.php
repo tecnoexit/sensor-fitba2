@@ -37,6 +37,6 @@ return [
 
     'admin_token' => env('ADMIN_TOKEN'),
 
-    'offline_minutes_default' => (int) env('SENSOR_OFFLINE_MINUTES', 30),
+    'offline_minutes_default' => (int) env('SENSOR_OFFLINE_MINUTES', 5),
 
 ];

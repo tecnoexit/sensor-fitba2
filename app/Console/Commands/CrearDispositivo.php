@@ -45,7 +45,7 @@ class CrearDispositivo extends Command
             'nombre' => $this->option('nombre') ?: $deviceId,
             'ubicacion' => $this->option('ubicacion'),
             'intervalo_sugerido_s' => 600,
-            'offline_minutos' => (int) config('sensor.offline_minutes_default', 30),
+            'offline_minutos' => (int) config('sensor.offline_minutes_default', 5),
         ]);
 
         $dispositivo->activo = true;

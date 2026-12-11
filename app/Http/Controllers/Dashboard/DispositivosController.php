@@ -27,7 +27,7 @@ class DispositivosController extends Controller
         return view('dispositivos.create', [
             'dispositivo' => new Dispositivo([
                 'intervalo_sugerido_s' => 600,
-                'offline_minutos' => (int) config('sensor.offline_minutes_default', 30),
+                'offline_minutos' => (int) config('sensor.offline_minutes_default', 5),
                 'activo' => true,
             ]),
         ]);
@@ -42,7 +42,7 @@ class DispositivosController extends Controller
 
         $datos['activo'] = $request->boolean('activo');
         $datos['intervalo_sugerido_s'] = $datos['intervalo_sugerido_s'] ?? 600;
-        $datos['offline_minutos'] = $datos['offline_minutos'] ?? (int) config('sensor.offline_minutes_default', 30);
+        $datos['offline_minutos'] = $datos['offline_minutos'] ?? (int) config('sensor.offline_minutes_default', 5);
 
         $clave = $clave ?: Str::random(40);
 
@@ -74,7 +74,7 @@ class DispositivosController extends Controller
 
         $datos['activo'] = $request->boolean('activo');
         $datos['intervalo_sugerido_s'] = $datos['intervalo_sugerido_s'] ?? 600;
-        $datos['offline_minutos'] = $datos['offline_minutos'] ?? (int) config('sensor.offline_minutes_default', 30);
+        $datos['offline_minutos'] = $datos['offline_minutos'] ?? (int) config('sensor.offline_minutes_default', 5);
 
         $dispositivo->fill($datos);
 

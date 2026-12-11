@@ -104,7 +104,7 @@ class Dispositivo extends Model
             return false;
         }
 
-        $minutos = $this->offline_minutos ?: (int) config('sensor.offline_minutes_default', 30);
+        $minutos = $this->offline_minutos ?: (int) config('sensor.offline_minutes_default', 5);
 
         return $this->ultima_lectura_utc->diffInMinutes(now('UTC'), true) <= $minutos;
     }
