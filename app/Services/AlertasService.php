@@ -176,14 +176,15 @@ class AlertasService
 
         Dispositivo::where('activo', true)->get()->each(function (Dispositivo $dispositivo) use (&$creadas) {
             $minutos = $dispositivo->offline_minutos ?: (int) config('sensor.offline_minutes_default', 5);
+            $equipo = $dispositivo->esExterior() ? 'Estación' : 'Sonda';
 
             if (! $dispositivo->ultima_lectura_utc) {
                 if ($this->crear(
                     $dispositivo,
                     'sin_datos',
                     'warning',
-                    'Sonda sin lecturas',
-                    'Todavía no se recibió ninguna lectura de esta sonda.',
+                    $equipo.' sin lecturas',
+                    'Todavía no se recibió ninguna lectura de este equipo.',
                 )) {
                     $creadas++;
                 }
@@ -200,7 +201,7 @@ class AlertasService
                     $dispositivo,
                     'offline',
                     'critical',
-                    'Sonda fuera de línea',
+                    $equipo.' fuera de línea',
                     sprintf('Sin lecturas hace %d minutos (umbral %d min).', (int) $sinContacto, $minutos),
                     null,
                     (float) $minutos,

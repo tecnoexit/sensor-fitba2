@@ -2,15 +2,15 @@
 @use('App\Support\Fmt')
 
 @section('title', 'Resumen')
-@section('subtitle', 'Estado actual de las sondas')
+@section('subtitle', 'Estado actual de los equipos')
 @section('page', 'resumen')
 
 @section('content')
     <div class="stats-grid">
         <div class="stat">
-            <span class="stat-label">Sondas</span>
+            <span class="stat-label">Equipos</span>
             <strong class="stat-value js-live-total">{{ $resumen['dispositivos'] }}</strong>
-            <span class="stat-foot">{{ $resumen['dispositivos'] }} registradas</span>
+            <span class="stat-foot">{{ $resumen['dispositivos'] }} registrados</span>
         </div>
         <div class="stat">
             <span class="stat-label">En línea</span>
@@ -45,7 +45,7 @@
             <section class="card">
                 <header class="card-head">
                     <div>
-                        <h2>Estado de las sondas</h2>
+                        <h2>Estado de los equipos</h2>
                         <p>Se actualiza automáticamente cada 20 segundos.</p>
                     </div>
                     <a href="{{ route('dispositivos.index') }}" class="link">Administrar</a>
