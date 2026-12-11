@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Dispositivo;
 use App\Models\Lectura;
+use App\Models\LecturaExterior;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -59,6 +60,120 @@ class IngestaTest extends TestCase
                 ],
             ]],
         ], $extra);
+    }
+
+    private function dispositivoExterior(): Dispositivo
+    {
+        $dispositivo = new Dispositivo([
+            'device_id' => 'exterior_01',
+            'tipo' => Dispositivo::TIPO_EXTERIOR,
+            'nombre' => 'Estación exterior de prueba',
+            'intervalo_sugerido_s' => 60,
+            'offline_minutos' => 5,
+        ]);
+        $dispositivo->activo = true;
+        $dispositivo->asignarClave('clave-exterior-123');
+        $dispositivo->save();
+
+        return $dispositivo;
+    }
+
+    private function payloadExterior(array $extra = []): array
+    {
+        return array_merge([
+            'device_id' => 'exterior_01',
+            'api_key' => 'clave-exterior-123',
+            'sensor_readings' => [[
+                'ambient' => ['temperature' => 23.4, 'humidity' => 67.2],
+                'luminosity' => 1240,
+                'infrared' => 48,
+                'full_spectrum' => 327,
+                'light_sensor' => ['saturated' => false, 'gain' => 16, 'integration' => 1010, 'scale' => 1.0],
+                'timestamp' => 172800,
+                'uptime_s' => 172800,
+                'diagnostics' => [
+                    'firmware' => '1.0.0',
+                    'reset_reason' => 'POWERON',
+                    'boot_count' => 42,
+                    'power_on' => 12,
+                    'brownout' => 1,
+                    'crash_panic' => 0,
+                    'wdt_reset' => 1,
+                    'sw_reset' => 3,
+                    'upload_ok' => 40,
+                    'upload_fail' => 2,
+                    'read_ok' => 42,
+                    'read_fail' => 0,
+                    'free_heap' => 187232,
+                    'min_free_heap' => 171000,
+                    'rssi' => -61,
+                ],
+            ]],
+        ], $extra);
+    }
+
+    public function test_recibe_y_guarda_una_lectura_de_estacion_exterior(): void
+    {
+        $this->dispositivoExterior();
+
+        $this->postJson('/api/recibir', $this->payloadExterior())
+            ->assertOk()
+            ->assertJson(['ok' => true, 'device_id' => 'exterior_01', 'insertadas' => 1, 'duplicadas' => 0]);
+
+        $this->assertSame(1, LecturaExterior::count());
+        $this->assertSame(0, Lectura::count());
+
+        $lectura = LecturaExterior::first();
+        $this->assertSame(23.4, $lectura->temp_ambiente);
+        $this->assertSame(67.2, $lectura->hum_ambiente);
+        $this->assertSame(1240, $lectura->luminosity);
+        $this->assertSame(48, $lectura->infrared);
+        $this->assertSame(327, $lectura->full_spectrum);
+        $this->assertSame(172800, $lectura->uptime_s);
+        $this->assertSame('1.0.0', $lectura->firmware_version);
+        $this->assertEqualsWithDelta(48 / 327, $lectura->ratioIr(), 0.0001);
+    }
+
+    public function test_estacion_exterior_es_idempotente(): void
+    {
+        $this->dispositivoExterior();
+
+        $this->postJson('/api/recibir', $this->payloadExterior())->assertOk();
+        $this->postJson('/api/recibir', $this->payloadExterior())
+            ->assertOk()
+            ->assertJson(['insertadas' => 0, 'duplicadas' => 1]);
+
+        $this->assertSame(1, LecturaExterior::count());
+    }
+
+    public function test_estacion_exterior_descarta_ambiente_fuera_de_rango(): void
+    {
+        $this->dispositivoExterior();
+
+        $payload = $this->payloadExterior();
+        $payload['sensor_readings'][0]['ambient'] = ['temperature' => 200, 'humidity' => -5];
+
+        $this->postJson('/api/recibir', $payload)->assertOk();
+
+        $lectura = LecturaExterior::first();
+        $this->assertNull($lectura->temp_ambiente);
+        $this->assertNull($lectura->hum_ambiente);
+    }
+
+    public function test_los_tipos_de_payload_no_se_mezclan(): void
+    {
+        $this->dispositivo();
+
+        $this->postJson('/api/recibir', $this->payloadExterior([
+            'device_id' => 'estratos_01',
+            'api_key' => 'clave-de-prueba-123',
+        ]))
+            ->assertOk()
+            ->assertJson(['insertadas' => 1]);
+
+        // El equipo de estratos guarda la lectura igual, pero sin datos de ambiente.
+        $this->assertSame(1, Lectura::count());
+        $this->assertSame(0, LecturaExterior::count());
     }
 
     public function test_recibe_y_guarda_una_lectura(): void

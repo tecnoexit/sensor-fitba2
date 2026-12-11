@@ -14,7 +14,7 @@ class DispositivosController extends Controller
 {
     public function index(): View
     {
-        $dispositivos = Dispositivo::with('ultimaLectura')
+        $dispositivos = Dispositivo::with(['ultimaLectura', 'ultimaLecturaExterior'])
             ->withCount(['alertas as alertas_activas_count' => fn ($q) => $q->where('resuelta', false)])
             ->orderBy('device_id')
             ->get();
@@ -26,7 +26,8 @@ class DispositivosController extends Controller
     {
         return view('dispositivos.create', [
             'dispositivo' => new Dispositivo([
-                'intervalo_sugerido_s' => 600,
+                'tipo' => Dispositivo::TIPO_ESTRATOS,
+                'intervalo_sugerido_s' => 60,
                 'offline_minutos' => (int) config('sensor.offline_minutes_default', 5),
                 'activo' => true,
             ]),
@@ -41,7 +42,8 @@ class DispositivosController extends Controller
         unset($datos['api_key']);
 
         $datos['activo'] = $request->boolean('activo');
-        $datos['intervalo_sugerido_s'] = $datos['intervalo_sugerido_s'] ?? 600;
+        $datos['tipo'] = $datos['tipo'] ?? Dispositivo::TIPO_ESTRATOS;
+        $datos['intervalo_sugerido_s'] = $datos['intervalo_sugerido_s'] ?? 60;
         $datos['offline_minutos'] = $datos['offline_minutos'] ?? (int) config('sensor.offline_minutes_default', 5);
 
         $clave = $clave ?: Str::random(40);
@@ -73,8 +75,16 @@ class DispositivosController extends Controller
         unset($datos['api_key']);
 
         $datos['activo'] = $request->boolean('activo');
-        $datos['intervalo_sugerido_s'] = $datos['intervalo_sugerido_s'] ?? 600;
+        $datos['tipo'] = $datos['tipo'] ?? Dispositivo::TIPO_ESTRATOS;
+        $datos['intervalo_sugerido_s'] = $datos['intervalo_sugerido_s'] ?? 60;
         $datos['offline_minutos'] = $datos['offline_minutos'] ?? (int) config('sensor.offline_minutes_default', 5);
+
+        if ($datos['tipo'] !== $dispositivo->tipo
+            && ($dispositivo->lecturas()->exists() || $dispositivo->lecturasExterior()->exists())) {
+            return back()
+                ->withInput()
+                ->with('error', 'No se puede cambiar el tipo de un dispositivo que ya tiene lecturas.');
+        }
 
         $dispositivo->fill($datos);
 
@@ -100,7 +110,7 @@ class DispositivosController extends Controller
 
     public function destroy(Dispositivo $dispositivo): RedirectResponse
     {
-        if ($dispositivo->lecturas()->exists()) {
+        if ($dispositivo->lecturas()->exists() || $dispositivo->lecturasExterior()->exists()) {
             return back()->with('error', 'No se puede eliminar un dispositivo con lecturas. Podés desactivarlo.');
         }
 
@@ -137,6 +147,7 @@ class DispositivosController extends Controller
                 Rule::unique('dispositivos', 'device_id')->ignore($dispositivo?->id),
             ],
             'nombre' => ['nullable', 'string', 'max:128'],
+            'tipo' => ['nullable', 'string', Rule::in(array_keys(Dispositivo::TIPOS))],
             'ubicacion' => ['nullable', 'string', 'max:255'],
             'latitud' => ['nullable', 'numeric', 'between:-90,90'],
             'longitud' => ['nullable', 'numeric', 'between:-180,180'],

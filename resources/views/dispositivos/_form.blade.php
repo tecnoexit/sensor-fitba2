@@ -10,6 +10,16 @@
     </div>
 
     <div class="field">
+        <label for="tipo">Tipo de equipo</label>
+        <select name="tipo" id="tipo">
+            @foreach(\App\Models\Dispositivo::TIPOS as $valor => $texto)
+                <option value="{{ $valor }}" @selected(old('tipo', $dispositivo->tipo ?? \App\Models\Dispositivo::TIPO_ESTRATOS) === $valor)>{{ $texto }}</option>
+            @endforeach
+        </select>
+        <span class="hint">Determina qué lecturas acepta y cómo se muestran en el panel.</span>
+    </div>
+
+    <div class="field">
         <label for="nombre">Nombre</label>
         <input type="text" name="nombre" id="nombre" value="{{ old('nombre', $dispositivo->nombre) }}" maxlength="128">
         <span class="hint">Nombre legible para el dashboard.</span>
@@ -38,7 +48,7 @@
 
     <div class="field">
         <label for="intervalo_sugerido_s">Intervalo sugerido (segundos)</label>
-        <input type="number" name="intervalo_sugerido_s" id="intervalo_sugerido_s" value="{{ old('intervalo_sugerido_s', $dispositivo->intervalo_sugerido_s ?? 600) }}" min="10" max="86400">
+        <input type="number" name="intervalo_sugerido_s" id="intervalo_sugerido_s" value="{{ old('intervalo_sugerido_s', $dispositivo->intervalo_sugerido_s ?? 60) }}" min="10" max="86400">
     </div>
 
     <div class="field">

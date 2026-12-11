@@ -23,7 +23,7 @@ class DispositivoSeeder extends Seeder
             'device_id' => $deviceId,
             'nombre' => 'Sonda invernadero',
             'ubicacion' => 'Invernadero principal',
-            'intervalo_sugerido_s' => 600,
+            'intervalo_sugerido_s' => 60,
             'offline_minutos' => 5,
             'umbral_temp_min' => 5,
             'umbral_temp_max' => 40,

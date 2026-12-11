@@ -28,6 +28,7 @@
                     <thead>
                         <tr>
                             <th>Dispositivo</th>
+                            <th>Tipo</th>
                             <th>Estado</th>
                             <th>Ubicación</th>
                             <th>Última lectura</th>
@@ -53,6 +54,7 @@
                                     <strong>{{ $dispositivo->nombre ?: $dispositivo->device_id }}</strong>
                                     <div class="muted tiny">{{ $dispositivo->device_id }}</div>
                                 </td>
+                                <td><span class="badge info">{{ $dispositivo->tipoEtiqueta() }}</span></td>
                                 <td><span class="badge {{ $clase }}">{{ $dispositivo->etiquetaEstado() }}</span></td>
                                 <td>{{ $dispositivo->ubicacion ?: '—' }}</td>
                                 <td class="nowrap">
@@ -64,6 +66,9 @@
                                 <td class="num {{ $dispositivo->alertas_activas_count > 0 ? 'text-bad strong' : '' }}">{{ $dispositivo->alertas_activas_count }}</td>
                                 <td>{{ $dispositivo->firmware_version ?: '—' }}</td>
                                 <td class="actions">
+                                    @if($dispositivo->esExterior())
+                                        <a href="{{ route('exterior.index', ['dispositivo' => $dispositivo->id]) }}" class="btn btn-sm btn-ghost">Módulo</a>
+                                    @endif
                                     <a href="{{ route('historico', ['dispositivo' => $dispositivo->id]) }}" class="btn btn-sm btn-ghost">Histórico</a>
                                     <a href="{{ route('dispositivos.edit', $dispositivo) }}" class="btn btn-sm btn-ghost">Editar</a>
                                     <form method="POST" action="{{ route('dispositivos.clave', $dispositivo) }}" class="inline-form" data-confirm="¿Generar una clave nueva? La sonda dejará de poder enviar datos hasta que actualices la clave en el firmware.">

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Dispositivo;
 use App\Models\Lectura;
+use App\Models\LecturaExterior;
 
 class EventosService
 {
@@ -20,7 +21,7 @@ class EventosService
      * Compara los contadores acumulativos entre dos lecturas y registra
      * los eventos ocurridos en el período.
      */
-    public function registrar(Dispositivo $dispositivo, Lectura $actual, Lectura $anterior): void
+    public function registrar(Dispositivo $dispositivo, Lectura|LecturaExterior $actual, Lectura|LecturaExterior $anterior): void
     {
         foreach (self::MAPA as $campo => $tipo) {
             $valorActual = (int) ($actual->{'cnt_'.$campo} ?? 0);

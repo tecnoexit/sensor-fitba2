@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Alerta;
 use App\Models\Dispositivo;
-use App\Models\Lectura;
 use App\Support\Fmt;
 use Illuminate\Http\JsonResponse;
 
@@ -13,7 +12,7 @@ class LiveController extends Controller
 {
     public function __invoke(): JsonResponse
     {
-        $dispositivos = Dispositivo::with('ultimaLectura')
+        $dispositivos = Dispositivo::with(['ultimaLectura', 'ultimaLecturaExterior'])
             ->orderBy('device_id')
             ->get();
 
@@ -23,7 +22,7 @@ class LiveController extends Controller
             ->groupBy('dispositivo_id')
             ->pluck('total', 'dispositivo_id');
 
-        $ultima = Lectura::query()->orderByDesc('fecha_utc')->first();
+        $ultima = $dispositivos->pluck('ultima_lectura_utc')->filter()->sortDesc()->first();
 
         return response()->json([
             'ok' => true,
@@ -32,15 +31,22 @@ class LiveController extends Controller
                 'dispositivos' => $dispositivos->count(),
                 'en_linea' => $dispositivos->filter(fn (Dispositivo $d) => $d->estaEnLinea())->count(),
                 'alertas' => (int) $alertas->sum(),
-                'ultima_lectura' => $ultima?->fecha_utc?->toIso8601String(),
-                'ultima_lectura_hace' => $ultima ? Fmt::hace($ultima->fecha_utc) : 'sin datos',
+                'ultima_lectura' => Fmt::iso($ultima),
+                'ultima_lectura_hace' => $ultima ? Fmt::hace($ultima) : 'sin datos',
             ],
             'dispositivos' => $dispositivos->map(function (Dispositivo $d) use ($alertas) {
-                $l = $d->ultimaLectura;
+                $l = $d->lecturaReciente();
+
+                $ratio = null;
+                if ($d->esExterior() && $l) {
+                    $ratio = $l->ratioIr();
+                }
 
                 return [
                     'id' => $d->id,
                     'device_id' => $d->device_id,
+                    'tipo' => $d->tipo,
+                    'tipo_etiqueta' => $d->tipoEtiqueta(),
                     'nombre' => $d->nombre,
                     'ubicacion' => $d->ubicacion,
                     'estado' => $d->estado(),
@@ -56,7 +62,12 @@ class LiveController extends Controller
                     'luminosity' => $l?->luminosity,
                     'infrared' => $l?->infrared,
                     'full_spectrum' => $l?->full_spectrum,
+                    'ratio_ir' => $ratio,
                     'luz_saturado' => $l?->luz_saturado,
+                    'ambiente' => [
+                        'temp' => $l?->temp_ambiente,
+                        'hum' => $l?->hum_ambiente,
+                    ],
                     'temp' => [
                         'alto' => $l?->temp_alto,
                         'medio' => $l?->temp_medio,

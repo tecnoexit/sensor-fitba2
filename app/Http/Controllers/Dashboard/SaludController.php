@@ -15,12 +15,14 @@ class SaludController extends Controller
 {
     public function index(Request $request): View
     {
-        $dispositivos = Dispositivo::orderBy('device_id')->get();
+        $dispositivos = Dispositivo::with(['ultimaLectura', 'ultimaLecturaExterior'])
+            ->orderBy('device_id')
+            ->get();
 
         $seleccionado = $dispositivos->firstWhere('id', (int) $request->query('dispositivo'))
             ?? $dispositivos->first();
 
-        $lectura = $seleccionado?->ultimaLectura;
+        $lectura = $seleccionado?->lecturaReciente();
 
         $eventos = $seleccionado
             ? EventoSistema::where('dispositivo_id', $seleccionado->id)

@@ -126,6 +126,16 @@
                         if (hum) hum.textContent = fmt(d.hum[estrato], 1);
                     });
 
+                    var ambiente = d.ambiente || {};
+                    var tempAmbiente = document.getElementById('temp-ambiente-' + d.id);
+                    if (tempAmbiente) tempAmbiente.textContent = fmt(ambiente.temp, 1);
+
+                    var humAmbiente = document.getElementById('hum-ambiente-' + d.id);
+                    if (humAmbiente) humAmbiente.textContent = fmt(ambiente.hum, 1);
+
+                    var ratio = document.getElementById('ratio-' + d.id);
+                    if (ratio) ratio.textContent = d.ratio_ir === null || d.ratio_ir === undefined ? '—' : fmt(d.ratio_ir, 3);
+
                     var lux = document.getElementById('lux-' + d.id);
                     if (lux) lux.textContent = fmt(d.luminosity, 0);
 

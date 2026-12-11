@@ -40,11 +40,14 @@ class HistoricoController extends Controller
             ? $series->para($seleccionado, $desde, $hasta)
             : null;
 
+        $metricas = $seleccionado ? $series->metricasPara($seleccionado) : [];
+
         return view('dashboard.historico', compact(
             'dispositivos',
             'seleccionado',
             'rango',
             'datos',
+            'metricas',
             'desde',
             'hasta',
         ));

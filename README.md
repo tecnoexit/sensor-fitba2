@@ -64,8 +64,11 @@ Abrir <http://127.0.0.1:8123>.
 ### Comandos útiles
 
 ```powershell
-# Crear una sonda y obtener su API key (se muestra una sola vez)
+# Crear una sonda de tres estratos y obtener su API key (se muestra una sola vez)
 php artisan sensor:crear-dispositivo estratos_01 --nombre="Sonda invernadero"
+
+# Crear una estación exterior
+php artisan sensor:crear-dispositivo exterior_01 --tipo=exterior --nombre="Estación exterior"
 
 # Evaluar conectividad ahora (el scheduler lo hace cada minuto)
 php artisan sensor:check-offline
@@ -136,6 +139,54 @@ Respuesta correcta:
 Códigos de error: `400` JSON inválido, `401` API key inválida, `403` dispositivo
 inactivo, `404` dispositivo desconocido, `422` payload inválido, `500` error
 interno.
+
+### 3.1. Estación exterior
+
+Las estaciones dadas de alta con `tipo = exterior` usan el mismo endpoint y la
+misma autenticación, pero envían un bloque `ambient` en lugar de `estrato_*`:
+
+```json
+{
+  "device_id": "exterior_01",
+  "api_key": "la-clave-de-la-estacion",
+  "sensor_readings": [
+    {
+      "ambient": { "temperature": 23.4, "humidity": 67.2 },
+      "luminosity": 1240,
+      "infrared": 48,
+      "full_spectrum": 327,
+      "light_sensor": { "saturated": false, "gain": 16, "integration": 1010, "scale": 1.0 },
+      "timestamp": 172800,
+      "uptime_s": 172800,
+      "diagnostics": {
+        "firmware": "1.0.0",
+        "reset_reason": "POWERON",
+        "boot_count": 42,
+        "power_on": 12, "brownout": 1, "crash_panic": 0,
+        "wdt_reset": 1, "sw_reset": 3,
+        "upload_ok": 40, "upload_fail": 2,
+        "read_ok": 42, "read_fail": 0,
+        "free_heap": 187232, "min_free_heap": 171000,
+        "rssi": -61
+      }
+    }
+  ]
+}
+```
+
+Diferencias con la sonda de estratos:
+
+- `ambient.temperature` / `ambient.humidity` se guardan en la tabla
+  `lecturas_exterior` (columnas `temp_ambiente` / `hum_ambiente`).
+- `infrared` y `full_spectrum` son cuentas crudas del TSL2561, **no lux**.
+  El panel calcula `ratio_ir = infrared / full_spectrum` como indicador
+  cualitativo de luz difusa (≈0,25) vs. sol directo (≥0,30).
+- `luminosity` se muestra en escala logarítmica porque abarca varios órdenes
+  de magnitud entre la noche y el mediodía.
+- Valores de ambiente fuera de rango físico se guardan como `NULL`, sin
+  rechazar el resto de la lectura.
+- El módulo se ve en **Exterior** dentro del panel; resumen, histórico y salud
+  se adaptan automáticamente al tipo de equipo.
 
 ---
 
@@ -212,6 +263,7 @@ Opción B — por consola del contenedor:
 
 ```bash
 php artisan sensor:crear-dispositivo estratos_01 --nombre="Sonda invernadero"
+php artisan sensor:crear-dispositivo exterior_01 --tipo=exterior --nombre="Estación exterior"
 ```
 
 Copiá la API key y cargala en el firmware junto con la URL
@@ -267,7 +319,8 @@ sudo chown -R www-data:www-data /etc/easypanel/projects/epp/sensor/code/storage
 ## 5. Alertas
 
 - **Temperatura / humedad** fuera de los umbrales configurados por dispositivo
-  (se evalúan por estrato).
+  (se evalúan por estrato en las sondas y sobre el ambiente en las estaciones
+  exteriores).
 - **Sensor de luz saturado**.
 - **RSSI bajo** (≤ −85 dBm).
 - **Sonda fuera de línea** (sin lecturas por más de `offline_minutos`; el

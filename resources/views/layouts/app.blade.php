@@ -31,6 +31,9 @@
             <a href="{{ route('resumen') }}" class="nav-link {{ request()->routeIs('resumen') ? 'active' : '' }}">
                 <span class="nav-icon">▦</span> Resumen
             </a>
+            <a href="{{ route('exterior.index') }}" class="nav-link {{ request()->routeIs('exterior.*') ? 'active' : '' }}">
+                <span class="nav-icon">☀</span> Exterior
+            </a>
             <a href="{{ route('historico') }}" class="nav-link {{ request()->routeIs('historico') ? 'active' : '' }}">
                 <span class="nav-icon">↗</span> Histórico
             </a>

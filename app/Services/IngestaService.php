@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Exceptions\IngestaException;
 use App\Models\Dispositivo;
 use App\Models\Lectura;
+use App\Models\LecturaExterior;
 use Carbon\CarbonInterface;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -18,7 +19,7 @@ class IngestaService
     }
 
     /**
-     * Procesa un payload de la sonda.
+     * Procesa un payload de la sonda o de la estación exterior.
      *
      * @return array{insertadas:int,duplicadas:int,device_id:string}
      */
@@ -49,7 +50,7 @@ class IngestaService
         $readings = $payload['sensor_readings'] ?? null;
 
         // Tolerar que se envíe un objeto en lugar de un array.
-        if (is_array($readings) && isset($readings['estrato_alto'])) {
+        if (is_array($readings) && (isset($readings['estrato_alto']) || isset($readings['ambient']))) {
             $readings = [$readings];
         }
 
@@ -59,6 +60,10 @@ class IngestaService
 
         $maximo = (int) config('sensor.max_readings_per_request', 50);
         $readings = array_slice($readings, 0, $maximo);
+
+        $exterior = $dispositivo->esExterior();
+        $modelo = $exterior ? LecturaExterior::class : Lectura::class;
+        $relacion = $exterior ? 'lecturasExterior' : 'lecturas';
 
         $insertadas = 0;
         $duplicadas = 0;
@@ -74,28 +79,34 @@ class IngestaService
                 $dispositivo->device_id.'|'.json_encode($reading, JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION),
             );
 
-            if (Lectura::where('dispositivo_id', $dispositivo->id)->where('lectura_hash', $hash)->exists()) {
+            if ($modelo::where('dispositivo_id', $dispositivo->id)->where('lectura_hash', $hash)->exists()) {
                 $duplicadas++;
 
                 continue;
             }
 
-            $anterior = Lectura::where('dispositivo_id', $dispositivo->id)
+            $anterior = $modelo::where('dispositivo_id', $dispositivo->id)
                 ->orderByDesc('fecha_utc')
                 ->first();
 
             $fecha = now('UTC');
-            $datos = $this->mapear($reading, $fecha, $hash);
+            $datos = $exterior
+                ? $this->mapearExterior($reading, $fecha, $hash)
+                : $this->mapear($reading, $fecha, $hash);
 
             try {
-                $lectura = DB::transaction(function () use ($dispositivo, $datos, $anterior) {
-                    $lectura = $dispositivo->lecturas()->create($datos);
+                $lectura = DB::transaction(function () use ($dispositivo, $datos, $anterior, $relacion, $exterior) {
+                    $lectura = $dispositivo->{$relacion}()->create($datos);
 
                     if ($anterior) {
                         $this->eventos->registrar($dispositivo, $lectura, $anterior);
                     }
 
-                    $this->alertas->evaluarLectura($dispositivo, $lectura, $anterior);
+                    if ($exterior) {
+                        $this->alertas->evaluarLecturaExterior($dispositivo, $lectura, $anterior);
+                    } else {
+                        $this->alertas->evaluarLectura($dispositivo, $lectura, $anterior);
+                    }
 
                     return $lectura;
                 });
@@ -129,12 +140,6 @@ class IngestaService
 
     private function mapear(array $reading, CarbonInterface $fecha, string $hash): array
     {
-        $diag = is_array($reading['diagnostics'] ?? null) ? $reading['diagnostics'] : [];
-        $luz = is_array($reading['light_sensor'] ?? null) ? $reading['light_sensor'] : [];
-
-        $num = static fn ($valor) => is_numeric($valor) ? (float) $valor : null;
-        $entero = static fn ($valor) => is_numeric($valor) ? (int) $valor : null;
-
         $estrato = static fn (string $nivel) => is_array($reading['estrato_'.$nivel] ?? null)
             ? $reading['estrato_'.$nivel]
             : [];
@@ -143,19 +148,59 @@ class IngestaService
         $medio = $estrato('medio');
         $bajo = $estrato('bajo');
 
-        return [
-            'fecha_utc' => $fecha,
-            'lectura_hash' => $hash,
+        $num = static fn ($valor) => is_numeric($valor) ? (float) $valor : null;
 
-            'uptime_s' => $entero($diag['uptime_s'] ?? $reading['uptime_s'] ?? $reading['timestamp'] ?? null),
-            'boot_count' => $entero($diag['boot_count'] ?? null),
-
+        return array_merge($this->comunes($reading, $fecha, $hash), [
             'temp_alto' => $num($alto['temperature'] ?? null),
             'hum_alto' => $num($alto['humidity'] ?? null),
             'temp_medio' => $num($medio['temperature'] ?? null),
             'hum_medio' => $num($medio['humidity'] ?? null),
             'temp_bajo' => $num($bajo['temperature'] ?? null),
             'hum_bajo' => $num($bajo['humidity'] ?? null),
+        ]);
+    }
+
+    private function mapearExterior(array $reading, CarbonInterface $fecha, string $hash): array
+    {
+        $ambient = is_array($reading['ambient'] ?? null) ? $reading['ambient'] : [];
+
+        $num = static fn ($valor) => is_numeric($valor) ? (float) $valor : null;
+
+        $temp = $num($ambient['temperature'] ?? null);
+        $hum = $num($ambient['humidity'] ?? null);
+
+        // Fuera de rango físico: se guarda NULL, no se rechaza el payload.
+        if ($temp !== null && ($temp < -40 || $temp > 125)) {
+            $temp = null;
+        }
+
+        if ($hum !== null && ($hum < 0 || $hum > 100)) {
+            $hum = null;
+        }
+
+        return array_merge($this->comunes($reading, $fecha, $hash), [
+            'temp_ambiente' => $temp,
+            'hum_ambiente' => $hum,
+        ]);
+    }
+
+    /**
+     * Campos compartidos por ambos tipos de equipo.
+     */
+    private function comunes(array $reading, CarbonInterface $fecha, string $hash): array
+    {
+        $diag = is_array($reading['diagnostics'] ?? null) ? $reading['diagnostics'] : [];
+        $luz = is_array($reading['light_sensor'] ?? null) ? $reading['light_sensor'] : [];
+
+        $num = static fn ($valor) => is_numeric($valor) ? (float) $valor : null;
+        $entero = static fn ($valor) => is_numeric($valor) ? (int) $valor : null;
+
+        return [
+            'fecha_utc' => $fecha,
+            'lectura_hash' => $hash,
+
+            'uptime_s' => $entero($diag['uptime_s'] ?? $reading['uptime_s'] ?? $reading['timestamp'] ?? null),
+            'boot_count' => $entero($diag['boot_count'] ?? null),
 
             'luminosity' => $entero($reading['luminosity'] ?? null),
             'infrared' => $entero($reading['infrared'] ?? null),

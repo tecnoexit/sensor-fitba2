@@ -11,10 +11,20 @@ class Dispositivo extends Model
 {
     use HasFactory;
 
+    public const TIPO_ESTRATOS = 'estratos';
+
+    public const TIPO_EXTERIOR = 'exterior';
+
+    public const TIPOS = [
+        self::TIPO_ESTRATOS => 'Sonda de tres estratos',
+        self::TIPO_EXTERIOR => 'Estación exterior',
+    ];
+
     protected $table = 'dispositivos';
 
     protected $fillable = [
         'device_id',
+        'tipo',
         'nombre',
         'ubicacion',
         'latitud',
@@ -57,6 +67,39 @@ class Dispositivo extends Model
     public function ultimaLectura(): HasOne
     {
         return $this->hasOne(Lectura::class)->latestOfMany('fecha_utc');
+    }
+
+    public function lecturasExterior(): HasMany
+    {
+        return $this->hasMany(LecturaExterior::class);
+    }
+
+    public function ultimaLecturaExterior(): HasOne
+    {
+        return $this->hasOne(LecturaExterior::class)->latestOfMany('fecha_utc');
+    }
+
+    public function esExterior(): bool
+    {
+        return $this->tipo === self::TIPO_EXTERIOR;
+    }
+
+    public function esEstratos(): bool
+    {
+        return ! $this->esExterior();
+    }
+
+    public function tipoEtiqueta(): string
+    {
+        return self::TIPOS[$this->tipo] ?? 'Sonda';
+    }
+
+    /**
+     * Devuelve la última lectura del tipo que corresponda al equipo.
+     */
+    public function lecturaReciente(): Lectura|LecturaExterior|null
+    {
+        return $this->esExterior() ? $this->ultimaLecturaExterior : $this->ultimaLectura;
     }
 
     public function eventos(): HasMany

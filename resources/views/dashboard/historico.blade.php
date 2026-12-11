@@ -80,37 +80,100 @@
             </div>
         </div>
 
-        <div class="grid-2 mt-20">
-            <section class="card">
-                <header class="card-head">
-                    <div>
-                        <h2>Temperatura por estrato</h2>
-                        <p>Promedio por intervalo (°C)</p>
-                    </div>
-                </header>
-                <div class="chart-wrap"><canvas id="chartTemp"></canvas></div>
-            </section>
+        @php
+            $esExterior = $seleccionado->esExterior();
 
-            <section class="card">
-                <header class="card-head">
-                    <div>
-                        <h2>Humedad por estrato</h2>
-                        <p>Promedio por intervalo (% HR)</p>
-                    </div>
-                </header>
-                <div class="chart-wrap"><canvas id="chartHum"></canvas></div>
-            </section>
+            $colores = [
+                'temp_alto' => '#e11d48',
+                'temp_medio' => '#f59e0b',
+                'temp_bajo' => '#0284c7',
+                'temp_ambiente' => '#e11d48',
+                'hum_alto' => '#0891b2',
+                'hum_medio' => '#0d9488',
+                'hum_bajo' => '#4f46e5',
+                'hum_ambiente' => '#0284c7',
+                'luminosity' => '#0f766e',
+                'ratio_ir' => '#b45309',
+            ];
+
+            $series = fn (array $claves) => array_map(fn ($clave) => [
+                'clave' => $clave,
+                'etiqueta' => $metricas[$clave]['etiqueta'] ?? $clave,
+                'color' => $colores[$clave] ?? '#64748b',
+            ], $claves);
+
+            $graficos = [
+                [
+                    'id' => 'chartTemp',
+                    'titulo' => $esExterior ? 'Temperatura ambiente' : 'Temperatura por estrato',
+                    'subtitulo' => 'Promedio por intervalo (°C)',
+                    'unidad' => '°C',
+                    'log' => false,
+                    'series' => $series($esExterior ? ['temp_ambiente'] : ['temp_alto', 'temp_medio', 'temp_bajo']),
+                ],
+                [
+                    'id' => 'chartHum',
+                    'titulo' => $esExterior ? 'Humedad ambiente' : 'Humedad por estrato',
+                    'subtitulo' => 'Promedio por intervalo (% HR)',
+                    'unidad' => '%',
+                    'log' => false,
+                    'series' => $series($esExterior ? ['hum_ambiente'] : ['hum_alto', 'hum_medio', 'hum_bajo']),
+                ],
+                [
+                    'id' => 'chartLux',
+                    'titulo' => 'Luminosidad',
+                    'subtitulo' => $esExterior
+                        ? 'Escala logarítmica · promedio por intervalo (lux)'
+                        : 'Promedio por intervalo (lux)',
+                    'unidad' => 'lux',
+                    'log' => $esExterior,
+                    'ancho' => true,
+                    'series' => $series(['luminosity']),
+                ],
+            ];
+
+            if ($esExterior) {
+                $graficos[] = [
+                    'id' => 'chartRatio',
+                    'titulo' => 'Energía recibida por las plantas',
+                    'subtitulo' => 'Ratio IR / total (CH1 / CH0) · 0,25 difusa · 0,30+ directa',
+                    'unidad' => '',
+                    'log' => false,
+                    'ancho' => true,
+                    'series' => $series(['ratio_ir']),
+                ];
+            }
+        @endphp
+
+        <div class="grid-2 mt-20">
+            @foreach($graficos as $grafico)
+                @if(! empty($grafico['ancho']))
+                    @continue
+                @endif
+                <section class="card">
+                    <header class="card-head">
+                        <div>
+                            <h2>{{ $grafico['titulo'] }}</h2>
+                            <p>{{ $grafico['subtitulo'] }}</p>
+                        </div>
+                    </header>
+                    <div class="chart-wrap"><canvas id="{{ $grafico['id'] }}"></canvas></div>
+                </section>
+            @endforeach
         </div>
 
-        <section class="card">
-            <header class="card-head">
-                <div>
-                    <h2>Luminosidad</h2>
-                    <p>Promedio por intervalo (lux)</p>
-                </div>
-            </header>
-            <div class="chart-wrap"><canvas id="chartLux"></canvas></div>
-        </section>
+        @foreach($graficos as $grafico)
+            @continue(empty($grafico['ancho']))
+            <section class="card">
+                <header class="card-head">
+                    <div>
+                        <h2>{{ $grafico['titulo'] }}</h2>
+                        <p>{{ $grafico['subtitulo'] }}</p>
+                    </div>
+                </header>
+                <div class="chart-wrap"><canvas id="{{ $grafico['id'] }}"></canvas></div>
+            </section>
+        @endforeach
 
         <section class="card">
             <header class="card-head">
@@ -132,101 +195,88 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach(\App\Services\SeriesService::METRICAS as $clave => $meta)
-                            @php($stats = $datos['stats'][$clave] ?? [])
+                        @foreach($metricas as $clave => $meta)
+                            @php
+                                $stats = $datos['stats'][$clave] ?? [];
+                                $decimales = $meta['decimales'] ?? 2;
+                            @endphp
                             <tr>
-                                <td>{{ $meta['etiqueta'] }} <span class="muted small">({{ $meta['unidad'] }})</span></td>
-                                <td class="num">{{ Fmt::numero($stats['min'] ?? null, $meta['grupo'] === 'lux' ? 0 : 1) }}</td>
-                                <td class="num">{{ Fmt::numero($stats['avg'] ?? null, $meta['grupo'] === 'lux' ? 0 : 1) }}</td>
-                                <td class="num">{{ Fmt::numero($stats['max'] ?? null, $meta['grupo'] === 'lux' ? 0 : 1) }}</td>
-                                <td class="num strong">{{ Fmt::numero($stats['ultimo'] ?? null, $meta['grupo'] === 'lux' ? 0 : 1) }}</td>
+                                <td>{{ $meta['etiqueta'] }} @if($meta['unidad'] !== '')<span class="muted small">({{ $meta['unidad'] }})</span>@endif</td>
+                                <td class="num">{{ Fmt::numero($stats['min'] ?? null, $decimales) }}</td>
+                                <td class="num">{{ Fmt::numero($stats['avg'] ?? null, $decimales) }}</td>
+                                <td class="num">{{ Fmt::numero($stats['max'] ?? null, $decimales) }}</td>
+                                <td class="num strong">{{ Fmt::numero($stats['ultimo'] ?? null, $decimales) }}</td>
                             </tr>
                         @endforeach
                     </tbody>
                 </table>
             </div>
+
+            @if($esExterior)
+                <p class="muted small mt-16">
+                    <strong>IR</strong> y <strong>full spectrum</strong> son cuentas crudas del TSL2561, no lux.
+                    El ratio es un indicador cualitativo de luz difusa vs. sol directo; no es una medida calibrada de W/m².
+                </p>
+            @endif
         </section>
 
         <script id="datos-historico" type="application/json">@json($datos)</script>
+        <script id="graficos-historico" type="application/json">@json($graficos)</script>
 
         @push('scripts')
             <script>
                 (function () {
                     var datos = JSON.parse(document.getElementById('datos-historico').textContent);
+                    var graficos = JSON.parse(document.getElementById('graficos-historico').textContent);
                     if (!window.Chart) return;
 
-                    var colores = { alto: '#e11d48', medio: '#f59e0b', bajo: '#0284c7' };
-                    var nombres = { alto: 'Estrato alto', medio: 'Estrato medio', bajo: 'Estrato bajo' };
-
-                    function lineas(id, prefijo, unidad) {
-                        var canvas = document.getElementById(id);
+                    graficos.forEach(function (grafico) {
+                        var canvas = document.getElementById(grafico.id);
                         if (!canvas) return;
+
+                        var datasets = grafico.series.map(function (serie) {
+                            var valores = (datos.series[serie.clave] || []).map(function (valor) {
+                                if (grafico.log) {
+                                    return valor !== null && valor > 0 ? valor : null;
+                                }
+                                return valor;
+                            });
+
+                            return {
+                                label: serie.etiqueta,
+                                data: valores,
+                                borderColor: serie.color,
+                                backgroundColor: serie.color,
+                                borderWidth: 2,
+                                pointRadius: 0,
+                                tension: 0.35,
+                                spanGaps: true
+                            };
+                        });
+
+                        var escalaY = grafico.log
+                            ? { type: 'logarithmic', min: 1, ticks: { callback: function (v) { return v + ' ' + grafico.unidad; } } }
+                            : { ticks: { callback: function (v) { return v + (grafico.unidad ? ' ' + grafico.unidad : ''); } } };
+
+                        if (grafico.series.length === 1 && grafico.series[0].clave === 'luminosity' && !grafico.log) {
+                            escalaY.beginAtZero = true;
+                        }
 
                         new Chart(canvas, {
                             type: 'line',
-                            data: {
-                                labels: datos.labels,
-                                datasets: ['alto', 'medio', 'bajo'].map(function (estrato) {
-                                    return {
-                                        label: nombres[estrato],
-                                        data: datos.series[prefijo + '_' + estrato],
-                                        borderColor: colores[estrato],
-                                        backgroundColor: colores[estrato],
-                                        borderWidth: 2,
-                                        pointRadius: 0,
-                                        tension: 0.35,
-                                        spanGaps: true
-                                    };
-                                })
-                            },
+                            data: { labels: datos.labels, datasets: datasets },
                             options: {
                                 responsive: true,
                                 maintainAspectRatio: false,
                                 interaction: { mode: 'index', intersect: false },
-                                plugins: { legend: { position: 'bottom' } },
+                                plugins: { legend: { display: grafico.series.length > 1, position: 'bottom' } },
                                 scales: {
-                                    y: { ticks: { callback: function (v) { return v + ' ' + unidad; } } },
-                                    x: { ticks: { maxTicksLimit: 8 } }
-                                }
-                            }
-                        });
-                    }
-
-                    function lux(id) {
-                        var canvas = document.getElementById(id);
-                        if (!canvas) return;
-
-                        new Chart(canvas, {
-                            type: 'line',
-                            data: {
-                                labels: datos.labels,
-                                datasets: [{
-                                    label: 'Luminosidad',
-                                    data: datos.series.luminosity,
-                                    borderColor: '#0f766e',
-                                    backgroundColor: 'rgba(15, 118, 110, .10)',
-                                    borderWidth: 2,
-                                    pointRadius: 0,
-                                    tension: 0.35,
-                                    fill: true,
-                                    spanGaps: true
-                                }]
-                            },
-                            options: {
-                                responsive: true,
-                                maintainAspectRatio: false,
-                                plugins: { legend: { display: false } },
-                                scales: {
-                                    y: { beginAtZero: true, ticks: { callback: function (v) { return v + ' lux'; } } },
+                                    y: escalaY,
                                     x: { ticks: { maxTicksLimit: 10 } }
                                 }
                             }
                         });
-                    }
-
-                    lineas('chartTemp', 'temp', '°C');
-                    lineas('chartHum', 'hum', '%');
-                    lux('chartLux');
+                    });
                 })();
             </script>
         @endpush

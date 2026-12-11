@@ -10,6 +10,7 @@ class CrearDispositivo extends Command
 {
     protected $signature = 'sensor:crear-dispositivo
         {device_id : Identificador que envía la sonda}
+        {--tipo=estratos : Tipo de equipo: estratos o exterior}
         {--nombre= : Nombre legible}
         {--ubicacion= : Ubicación física}
         {--clave= : API key a usar (si se omite se genera una)}';
@@ -40,11 +41,20 @@ class CrearDispositivo extends Command
             return self::FAILURE;
         }
 
+        $tipo = (string) $this->option('tipo');
+
+        if (! array_key_exists($tipo, Dispositivo::TIPOS)) {
+            $this->error('Tipo inválido. Usá "estratos" o "exterior".');
+
+            return self::FAILURE;
+        }
+
         $dispositivo = new Dispositivo([
             'device_id' => $deviceId,
+            'tipo' => $tipo,
             'nombre' => $this->option('nombre') ?: $deviceId,
             'ubicacion' => $this->option('ubicacion'),
-            'intervalo_sugerido_s' => 600,
+            'intervalo_sugerido_s' => $tipo === Dispositivo::TIPO_EXTERIOR ? 60 : 600,
             'offline_minutos' => (int) config('sensor.offline_minutes_default', 5),
         ]);
 
@@ -55,6 +65,7 @@ class CrearDispositivo extends Command
         $this->newLine();
         $this->info('Dispositivo creado correctamente.');
         $this->line('  device_id : '.$dispositivo->device_id);
+        $this->line('  tipo      : '.$dispositivo->tipo);
         $this->line('  API key   : '.$clave);
         $this->newLine();
         $this->warn('Guardá la API key ahora: no se vuelve a mostrar (en la base solo queda el hash).');

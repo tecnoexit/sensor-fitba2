@@ -23,6 +23,47 @@ class DashboardTest extends TestCase
         return $dispositivo;
     }
 
+    private function dispositivoExterior(): Dispositivo
+    {
+        $dispositivo = new Dispositivo([
+            'device_id' => 'exterior_01',
+            'tipo' => Dispositivo::TIPO_EXTERIOR,
+            'nombre' => 'Estación exterior de prueba',
+        ]);
+        $dispositivo->activo = true;
+        $dispositivo->asignarClave('clave-exterior-123');
+        $dispositivo->save();
+
+        return $dispositivo;
+    }
+
+    public function test_exterior_responde_sin_estaciones(): void
+    {
+        $this->get('/exterior')->assertOk()->assertSee('Estación exterior');
+    }
+
+    public function test_exterior_responde_con_estacion(): void
+    {
+        $this->dispositivoExterior();
+
+        $this->get('/exterior')
+            ->assertOk()
+            ->assertSee('exterior_01')
+            ->assertSee('Sin lecturas en el período');
+    }
+
+    public function test_exterior_exporta_csv(): void
+    {
+        $dispositivo = $this->dispositivoExterior();
+
+        $respuesta = $this->get('/exterior/'.$dispositivo->id.'/export?rango=24h');
+
+        $respuesta->assertOk()
+            ->assertHeader('content-type', 'text/csv; charset=UTF-8');
+
+        $this->assertStringContainsString('temp_ambiente', $respuesta->streamedContent());
+    }
+
     public function test_resumen_responde(): void
     {
         $this->get('/')->assertOk()->assertSee('Resumen');

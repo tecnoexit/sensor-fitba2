@@ -5,11 +5,12 @@ namespace App\Services;
 use App\Models\Alerta;
 use App\Models\Dispositivo;
 use App\Models\Lectura;
+use App\Models\LecturaExterior;
 
 class AlertasService
 {
     /**
-     * Evalúa una lectura recién recibida contra los umbrales del dispositivo.
+     * Evalúa una lectura de tres estratos contra los umbrales del dispositivo.
      * Solo crea una alerta cuando el valor cruza el umbral (evita repetir).
      */
     public function evaluarLectura(Dispositivo $dispositivo, Lectura $lectura, ?Lectura $anterior = null): void
@@ -68,6 +69,74 @@ class AlertasService
             );
         }
 
+        $this->evaluarLuzYSenal($dispositivo, $lectura);
+    }
+
+    /**
+     * Evalúa una lectura de la estación exterior (ambiente).
+     */
+    public function evaluarLecturaExterior(Dispositivo $dispositivo, LecturaExterior $lectura, ?LecturaExterior $anterior = null): void
+    {
+        $this->evaluarVariable(
+            $dispositivo,
+            $lectura,
+            'temp_ambiente',
+            'temp_alta_ambiente',
+            'warning',
+            $dispositivo->umbral_temp_max,
+            'alta',
+            '°C',
+            'Temperatura ambiente',
+            $anterior?->temp_ambiente,
+        );
+
+        $this->evaluarVariable(
+            $dispositivo,
+            $lectura,
+            'temp_ambiente',
+            'temp_baja_ambiente',
+            'warning',
+            $dispositivo->umbral_temp_min,
+            'baja',
+            '°C',
+            'Temperatura ambiente',
+            $anterior?->temp_ambiente,
+        );
+
+        $this->evaluarVariable(
+            $dispositivo,
+            $lectura,
+            'hum_ambiente',
+            'hum_alta_ambiente',
+            'warning',
+            $dispositivo->umbral_hum_max,
+            'alta',
+            '%',
+            'Humedad ambiente',
+            $anterior?->hum_ambiente,
+        );
+
+        $this->evaluarVariable(
+            $dispositivo,
+            $lectura,
+            'hum_ambiente',
+            'hum_baja_ambiente',
+            'warning',
+            $dispositivo->umbral_hum_min,
+            'baja',
+            '%',
+            'Humedad ambiente',
+            $anterior?->hum_ambiente,
+        );
+
+        $this->evaluarLuzYSenal($dispositivo, $lectura);
+    }
+
+    /**
+     * Alertas comunes a ambos tipos de equipo: luz saturada y señal WiFi.
+     */
+    private function evaluarLuzYSenal(Dispositivo $dispositivo, Lectura|LecturaExterior $lectura): void
+    {
         if ($lectura->luz_saturado === true) {
             $this->crear(
                 $dispositivo,
@@ -153,7 +222,7 @@ class AlertasService
 
     private function evaluarVariable(
         Dispositivo $dispositivo,
-        Lectura $lectura,
+        Lectura|LecturaExterior $lectura,
         string $campo,
         string $tipo,
         string $severidad,

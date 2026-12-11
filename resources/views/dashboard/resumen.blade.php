@@ -54,7 +54,9 @@
                 <div class="devices">
                     @foreach($dispositivos as $dispositivo)
                         @php
-                            $lectura = $dispositivo->ultimaLectura;
+                            $lectura = $dispositivo->lecturaReciente();
+                            $esExterior = $dispositivo->esExterior();
+                            $ratio = $esExterior ? $lectura?->ratioIr() : null;
                             $clase = match ($dispositivo->estado()) {
                                 'en_linea' => 'ok',
                                 'fuera_linea' => 'bad',
@@ -66,27 +68,44 @@
                             <header>
                                 <div>
                                     <h3>{{ $dispositivo->nombre ?: $dispositivo->device_id }}</h3>
-                                    <span class="device-meta">{{ $dispositivo->device_id }}@if($dispositivo->ubicacion) · {{ $dispositivo->ubicacion }}@endif</span>
+                                    <span class="device-meta">{{ $dispositivo->device_id }} · {{ $dispositivo->tipoEtiqueta() }}@if($dispositivo->ubicacion) · {{ $dispositivo->ubicacion }}@endif</span>
                                 </div>
                                 <span id="estado-{{ $dispositivo->id }}" class="badge {{ $clase }}">{{ $dispositivo->etiquetaEstado() }}</span>
                             </header>
 
-                            <div class="strata">
-                                @foreach(['alto', 'medio', 'bajo'] as $estrato)
+                            @if($esExterior)
+                                <div class="strata" style="grid-template-columns: 1fr;">
                                     <div class="stratum">
-                                        <span class="stratum-name">{{ $estrato }}</span>
+                                        <span class="stratum-name">Ambiente exterior</span>
                                         <span class="metric-value">
-                                            <span id="temp-{{ $estrato }}-{{ $dispositivo->id }}">{{ Fmt::numero($lectura?->{'temp_'.$estrato}) }}</span><span class="metric-unit">°C</span>
+                                            <span id="temp-ambiente-{{ $dispositivo->id }}">{{ Fmt::numero($lectura?->temp_ambiente) }}</span><span class="metric-unit">°C</span>
                                         </span>
                                         <span class="metric-secondary">
-                                            <span id="hum-{{ $estrato }}-{{ $dispositivo->id }}">{{ Fmt::numero($lectura?->{'hum_'.$estrato}) }}</span> <span class="metric-unit">% HR</span>
+                                            <span id="hum-ambiente-{{ $dispositivo->id }}">{{ Fmt::numero($lectura?->hum_ambiente) }}</span> <span class="metric-unit">% HR</span>
                                         </span>
                                     </div>
-                                @endforeach
-                            </div>
+                                </div>
+                            @else
+                                <div class="strata">
+                                    @foreach(['alto', 'medio', 'bajo'] as $estrato)
+                                        <div class="stratum">
+                                            <span class="stratum-name">{{ $estrato }}</span>
+                                            <span class="metric-value">
+                                                <span id="temp-{{ $estrato }}-{{ $dispositivo->id }}">{{ Fmt::numero($lectura?->{'temp_'.$estrato}) }}</span><span class="metric-unit">°C</span>
+                                            </span>
+                                            <span class="metric-secondary">
+                                                <span id="hum-{{ $estrato }}-{{ $dispositivo->id }}">{{ Fmt::numero($lectura?->{'hum_'.$estrato}) }}</span> <span class="metric-unit">% HR</span>
+                                            </span>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @endif
 
                             <dl class="mini-facts">
                                 <div><dt>Lux</dt><dd id="lux-{{ $dispositivo->id }}">{{ Fmt::numero($lectura?->luminosity, 0) }}</dd></div>
+                                @if($esExterior)
+                                    <div><dt>Ratio IR</dt><dd id="ratio-{{ $dispositivo->id }}">{{ $ratio === null ? '—' : number_format($ratio, 3, ',', '.') }}</dd></div>
+                                @endif
                                 <div><dt>RSSI</dt><dd><span id="rssi-{{ $dispositivo->id }}">{{ $lectura?->rssi ?? '—' }}</span> dBm</dd></div>
                                 <div><dt>Uptime</dt><dd>{{ Fmt::uptime($lectura?->uptime_s) }}</dd></div>
                                 <div><dt>Firmware</dt><dd>{{ $lectura?->firmware_version ?: '—' }}</dd></div>
@@ -95,6 +114,9 @@
                             </dl>
 
                             <footer class="device-actions">
+                                @if($esExterior)
+                                    <a class="btn btn-sm btn-ghost" href="{{ route('exterior.index', ['dispositivo' => $dispositivo->id]) }}">Módulo exterior</a>
+                                @endif
                                 <a class="btn btn-sm btn-ghost" href="{{ route('historico', ['dispositivo' => $dispositivo->id]) }}">Histórico</a>
                                 <a class="btn btn-sm btn-ghost" href="{{ route('salud', ['dispositivo' => $dispositivo->id]) }}">Salud</a>
                             </footer>
@@ -140,17 +162,27 @@
                                     <tr>
                                         <th>Sonda</th>
                                         <th>Hora</th>
-                                        <th class="num">T. alto</th>
-                                        <th class="num">H. alto</th>
+                                        <th class="num">Temp.</th>
+                                        <th class="num">Hum.</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @foreach($ultimas as $lectura)
+                                        @php
+                                            $esExtLectura = $lectura instanceof \App\Models\LecturaExterior;
+                                            $tempLectura = $esExtLectura ? $lectura->temp_ambiente : $lectura->temp_alto;
+                                            $humLectura = $esExtLectura ? $lectura->hum_ambiente : $lectura->hum_alto;
+                                        @endphp
                                         <tr>
-                                            <td>{{ $lectura->dispositivo?->device_id }}</td>
+                                            <td>
+                                                {{ $lectura->dispositivo?->device_id }}
+                                                @if($esExtLectura)
+                                                    <span class="badge info tiny">Exterior</span>
+                                                @endif
+                                            </td>
                                             <td class="nowrap">{{ Fmt::local($lectura->fecha_utc) }}</td>
-                                            <td class="num">{{ Fmt::numero($lectura->temp_alto) }} °C</td>
-                                            <td class="num">{{ Fmt::numero($lectura->hum_alto) }} %</td>
+                                            <td class="num">{{ Fmt::numero($tempLectura) }} °C</td>
+                                            <td class="num">{{ Fmt::numero($humLectura) }} %</td>
                                         </tr>
                                     @endforeach
                                 </tbody>
@@ -162,10 +194,22 @@
         </div>
 
         @if($principal && $datosSerie && $datosSerie['muestras'] > 0)
+            @php
+                $principalExterior = $principal->esExterior();
+
+                $seriesResumen = $principalExterior
+                    ? [['clave' => 'temp_ambiente', 'etiqueta' => 'Temperatura ambiente', 'color' => '#e11d48']]
+                    : [
+                        ['clave' => 'temp_alto', 'etiqueta' => 'Estrato alto', 'color' => '#e11d48'],
+                        ['clave' => 'temp_medio', 'etiqueta' => 'Estrato medio', 'color' => '#f59e0b'],
+                        ['clave' => 'temp_bajo', 'etiqueta' => 'Estrato bajo', 'color' => '#0284c7'],
+                    ];
+            @endphp
+
             <section class="card mt-20">
                 <header class="card-head">
                     <div>
-                        <h2>Temperatura · últimas 24 h</h2>
+                        <h2>{{ $principalExterior ? 'Temperatura ambiente' : 'Temperatura' }} · últimas 24 h</h2>
                         <p>{{ $principal->nombre ?: $principal->device_id }} · {{ $datosSerie['muestras'] }} lecturas</p>
                     </div>
                     <a href="{{ route('historico', ['dispositivo' => $principal->id, 'rango' => '24h']) }}" class="link">Ampliar</a>
@@ -176,13 +220,13 @@
             </section>
 
             <script id="datos-resumen" type="application/json">@json($datosSerie)</script>
+            <script id="series-resumen" type="application/json">@json($seriesResumen)</script>
 
             @push('scripts')
                 <script>
                     (function () {
                         var datos = JSON.parse(document.getElementById('datos-resumen').textContent);
-                        var colores = { alto: '#e11d48', medio: '#f59e0b', bajo: '#0284c7' };
-                        var nombres = { alto: 'Estrato alto', medio: 'Estrato medio', bajo: 'Estrato bajo' };
+                        var series = JSON.parse(document.getElementById('series-resumen').textContent);
                         var canvas = document.getElementById('chartResumen');
                         if (!window.Chart || !canvas) return;
 
@@ -190,12 +234,12 @@
                             type: 'line',
                             data: {
                                 labels: datos.labels,
-                                datasets: ['alto', 'medio', 'bajo'].map(function (estrato) {
+                                datasets: series.map(function (serie) {
                                     return {
-                                        label: nombres[estrato],
-                                        data: datos.series['temp_' + estrato],
-                                        borderColor: colores[estrato],
-                                        backgroundColor: colores[estrato],
+                                        label: serie.etiqueta,
+                                        data: datos.series[serie.clave],
+                                        borderColor: serie.color,
+                                        backgroundColor: serie.color,
                                         borderWidth: 2,
                                         pointRadius: 0,
                                         tension: 0.35,
@@ -207,7 +251,7 @@
                                 responsive: true,
                                 maintainAspectRatio: false,
                                 interaction: { mode: 'index', intersect: false },
-                                plugins: { legend: { position: 'bottom' } },
+                                plugins: { legend: { display: series.length > 1, position: 'bottom' } },
                                 scales: {
                                     y: { ticks: { callback: function (v) { return v + ' °C'; } } },
                                     x: { ticks: { maxTicksLimit: 8 } }

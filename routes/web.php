@@ -4,6 +4,7 @@ use App\Http\Controllers\AdminTokenController;
 use App\Http\Controllers\Api\IngestaController;
 use App\Http\Controllers\Dashboard\AlertasController;
 use App\Http\Controllers\Dashboard\DispositivosController;
+use App\Http\Controllers\Dashboard\ExteriorController;
 use App\Http\Controllers\Dashboard\HistoricoController;
 use App\Http\Controllers\Dashboard\ResumenController;
 use App\Http\Controllers\Dashboard\SaludController;
@@ -30,6 +31,8 @@ Route::post('/api_recibir.php', IngestaController::class)
 */
 
 Route::get('/', [ResumenController::class, 'index'])->name('resumen');
+Route::get('/exterior', [ExteriorController::class, 'index'])->name('exterior.index');
+Route::get('/exterior/{dispositivo}/export', [ExteriorController::class, 'export'])->name('exterior.export');
 Route::get('/historico', [HistoricoController::class, 'index'])->name('historico');
 Route::get('/salud', [SaludController::class, 'index'])->name('salud');
 

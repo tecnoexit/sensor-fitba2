@@ -42,6 +42,8 @@ class SeriesController extends Controller
             'dispositivo' => [
                 'id' => $dispositivo->id,
                 'device_id' => $dispositivo->device_id,
+                'tipo' => $dispositivo->tipo,
+                'tipo_etiqueta' => $dispositivo->tipoEtiqueta(),
                 'nombre' => $dispositivo->nombre,
             ],
             'rango' => array_key_exists($rango, self::RANGOS) ? $rango : '24h',
